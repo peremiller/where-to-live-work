@@ -60,7 +60,7 @@ async function fetchAshby(org, match) {
     .map((j) => ({
       title: (j.title || "").trim(),
       location: j.locationName || (typeof j.location === "string" ? j.location : (j.location && j.location.name)) || "",
-      url: safePostingUrl(j.applyUrl || j.jobUrl || j.jobPostingUrl || ""),
+      url: safePostingUrl(j.applyUrl) || safePostingUrl(j.jobUrl) || safePostingUrl(j.jobPostingUrl),
     }))
     .filter((j) => j.url);
 }
