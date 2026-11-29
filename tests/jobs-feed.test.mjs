@@ -168,3 +168,19 @@ test('malformed individual ATS entries cannot silently clear saved employer link
     }
   }
 });
+
+
+test('valid alternate Ashby links survive an invalid preferred URL', async () => {
+  const base = 'https://jobs.example.org/ashby/';
+  const jobs = [
+    { title: 'Program Manager', applyUrl: 'javascript:alert(1)', jobUrl: base + '1' },
+    { title: 'Program Manager', applyUrl: 'http://jobs.example.org/unsafe', jobUrl: 'https://user:pass@jobs.example.org/private', jobPostingUrl: base + '2' },
+    { title: 'Program Manager', applyUrl: base + '3', jobUrl: base + 'alternate' },
+    { title: 'Program Manager', applyUrl: 'javascript:alert(1)', jobUrl: 'http://jobs.example.org/unsafe' }
+  ];
+  const result = await callApi(async url => String(url).includes('ashbyhq.com')
+    ? { ok: true, json: async () => ({ jobs }) }
+    : emptySuccess());
+  assert.equal(result.partial, false);
+  assert.deepEqual(result.companies.find(c => c.company === 'Zapier').postings.map(p => p.url), [base + '1', base + '2', base + '3']);
+});
