@@ -27,6 +27,11 @@ function safePostingUrl(value) {
   }
 }
 
+// Optional ATS location metadata must be text; keep the client's existing location when absent.
+function locationText(value) {
+  return typeof value === "string" && value.trim() ? value : "";
+}
+
 async function fetchGreenhouse(token, match) {
   const r = await fetch(`https://boards-api.greenhouse.io/v1/boards/${token}/jobs`, {
     headers: { "User-Agent": "Compass/1.0 (+vercel)" },
@@ -40,7 +45,7 @@ async function fetchGreenhouse(token, match) {
   }
   return data.jobs
     .filter((j) => match.test(j.title || ""))
-    .map((j) => ({ title: (j.title || "").trim(), location: (j.location && j.location.name) || "", url: safePostingUrl(j.absolute_url) }))
+    .map((j) => ({ title: (j.title || "").trim(), location: locationText(j.location?.name), url: safePostingUrl(j.absolute_url) }))
     .filter((j) => j.url);
 }
 
@@ -59,7 +64,7 @@ async function fetchAshby(org, match) {
     .filter((j) => j.isListed !== false && match.test(j.title || ""))
     .map((j) => ({
       title: (j.title || "").trim(),
-      location: j.locationName || (typeof j.location === "string" ? j.location : (j.location && j.location.name)) || "",
+      location: locationText(j.locationName) || locationText(j.location) || locationText(j.location?.name),
       url: safePostingUrl(j.applyUrl) || safePostingUrl(j.jobUrl) || safePostingUrl(j.jobPostingUrl),
     }))
     .filter((j) => j.url);
