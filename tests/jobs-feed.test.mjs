@@ -184,3 +184,15 @@ test('valid alternate Ashby links survive an invalid preferred URL', async () =>
   assert.equal(result.partial, false);
   assert.deepEqual(result.companies.find(c => c.company === 'Zapier').postings.map(p => p.url), [base + '1', base + '2', base + '3']);
 });
+
+
+test('malformed optional location metadata cannot overwrite client location with non-text values', async () => {
+  const base = { title: 'Program Manager', absolute_url: 'https://jobs.example.org/42', applyUrl: 'https://jobs.example.org/42' };
+  const greenhouse = [{ ...base, location: { name: { unexpected: true } } }, { ...base, location: { name: 'Remote' } }];
+  const ashby = [{ ...base, locationName: { unexpected: true }, location: { name: 'Manila' } }, { ...base, locationName: 42, location: ['invalid'] }, { ...base, locationName: 'Remote', location: 'Other' }];
+  const result = await callApi(async url => ({ ok: true, json: async () => ({ jobs: String(url).includes('ashbyhq.com') ? ashby : greenhouse }) }));
+  assert.equal(result.partial, false);
+  assert.deepEqual(result.companies.find(c => c.company === 'GitLab').postings.map(p => p.location), ['', 'Remote']);
+  assert.deepEqual(result.companies.find(c => c.company === 'Zapier').postings.map(p => p.location), ['Manila', '', 'Remote']);
+  assert.ok(result.companies.every(c => c.postings.every(p => typeof p.location === 'string' && p.url === base.applyUrl)));
+});
