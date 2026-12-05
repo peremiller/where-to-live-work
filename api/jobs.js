@@ -43,10 +43,13 @@ async function fetchGreenhouse(token, match) {
   if (!Array.isArray(data?.jobs) || data.jobs.some(j => !j || typeof j !== "object" || Array.isArray(j) || typeof j.title !== "string" || !j.title.trim())) {
     throw new Error("Invalid ATS jobs response");
   }
-  return data.jobs
-    .filter((j) => match.test(j.title || ""))
+  const matching = data.jobs.filter((j) => match.test(j.title || ""));
+  const postings = matching
     .map((j) => ({ title: (j.title || "").trim(), location: locationText(j.location?.name), url: safePostingUrl(j.absolute_url) }))
     .filter((j) => j.url);
+  // Matching roles with no safe links are not a verified empty board.
+  if (matching.length && !postings.length) throw new Error("No valid ATS posting links");
+  return postings;
 }
 
 async function fetchAshby(org, match) {
@@ -60,14 +63,17 @@ async function fetchAshby(org, match) {
   if (!Array.isArray(data?.jobs) || data.jobs.some(j => !j || typeof j !== "object" || Array.isArray(j) || typeof j.title !== "string" || !j.title.trim())) {
     throw new Error("Invalid ATS jobs response");
   }
-  return data.jobs
-    .filter((j) => j.isListed !== false && match.test(j.title || ""))
+  const matching = data.jobs.filter((j) => j.isListed !== false && match.test(j.title || ""));
+  const postings = matching
     .map((j) => ({
       title: (j.title || "").trim(),
       location: locationText(j.locationName) || locationText(j.location) || locationText(j.location?.name),
       url: safePostingUrl(j.applyUrl) || safePostingUrl(j.jobUrl) || safePostingUrl(j.jobPostingUrl),
     }))
     .filter((j) => j.url);
+  // Matching roles with no safe links are not a verified empty board.
+  if (matching.length && !postings.length) throw new Error("No valid ATS posting links");
+  return postings;
 }
 
 export default async function handler(req, res) {

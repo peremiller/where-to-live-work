@@ -196,3 +196,25 @@ test('malformed optional location metadata cannot overwrite client location with
   assert.deepEqual(result.companies.find(c => c.company === 'Zapier').postings.map(p => p.location), ['Manila', '', 'Remote']);
   assert.ok(result.companies.every(c => c.postings.every(p => typeof p.location === 'string' && p.url === base.applyUrl)));
 });
+
+test('matching ATS roles with exclusively unsafe links preserve the previous snapshot', async () => {
+  for (const [provider, company, field] of [
+    ['/gitlab/', 'GitLab', 'absolute_url'],
+    ['ashbyhq.com', 'Zapier', 'applyUrl']
+  ]) {
+    const invalid = [{ title: 'Program Manager', [field]: 'javascript:alert(1)' }];
+    const failed = await callApi(async url => String(url).includes(provider)
+      ? { ok: true, json: async () => ({ jobs: invalid }) }
+      : emptySuccess());
+    assert.equal(failed.partial, true);
+    assert.deepEqual(failed.failedCompanies, [company]);
+    assert.equal(failed.companies.some(c => c.company === company), false);
+
+    const mixed = await callApi(async url => String(url).includes(provider)
+      ? { ok: true, json: async () => ({ jobs: [...invalid, { title: 'Program Manager', [field]: 'https://jobs.example.org/valid' }] }) }
+      : emptySuccess());
+    assert.equal(mixed.partial, false);
+    assert.deepEqual(mixed.companies.find(c => c.company === company).postings.map(p => p.url),
+      ['https://jobs.example.org/valid']);
+  }
+});
